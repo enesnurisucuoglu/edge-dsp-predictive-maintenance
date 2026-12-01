@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edge-DSP Predictive Maintenance Studio</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Studio Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="2 12 5 12 7 4 10 20 13 9 16 15 18 12 22 12"></polyline>
+          </svg>
+        </div>
+        <div>
+          <h1>Edge-DSP Predictive Maintenance Studio</h1>
+          <p class="subtitle">SKF 6205 Bearing &amp; Motor Diagnostics &bull; 12 kHz IIR/Hilbert DSP &bull; 18&rarr;16&rarr;5 C99 Edge-AI</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div id="engine-mode-pill" class="mode-pill mode-preset">
+          <span class="dot"></span>
+          <span id="engine-mode-text">Loading model bundle...</span>
+        </div>
+        <nav class="tab-nav" role="tablist" aria-label="Studio Views">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="tester">
+            Live Interactive Tester
+          </button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="benchmarks">
+            Engineering Plots &amp; Benchmarks
+          </button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="c99">
+            C99 MCU Header Viewer
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- TAB 1: LIVE INTERACTIVE TESTER -->
+    <main id="tab-tester" class="tab-panel active" role="tabpanel">
+      <!-- Controls Strip -->
+      <section class="card controls-card">
+        <div class="controls-header">
+          <div class="section-title">
+            <span class="accent-bar cyan"></span>
+            <h2>Signal Injection &amp; DSP Conditioning</h2>
+          </div>
+          <button id="btn-reset-preset" class="btn-ghost" title="Snap sliders back to 1800 RPM Python-verified preset">
+            Reset to 1800 RPM Preset
+          </button>
+        </div>
+
+        <!-- Fault Selector Buttons -->
+        <div class="fault-selector" id="fault-selector" role="group" aria-label="Fault Injection Class">
+          <button class="fault-btn active" data-fault="healthy">
+            <span class="fault-dot emerald"></span>Healthy
+          </button>
+          <button class="fault-btn" data-fault="unbalance">
+            <span class="fault-dot cyan"></span>Unbalance (1X)
+          </button>
+          <button class="fault-btn" data-fault="misalignment">
+            <span class="fault-dot amber"></span>Misalignment (2X/3X)
+          </button>
+          <button class="fault-btn" data-fault="bearing_outer_race">
+            <span class="fault-dot violet"></span>Bearing Outer Race (BPFO)
+          </button>
+          <button class="fault-btn" data-fault="mechanical_looseness">
+            <span class="fault-dot sky"></span>Mechanical Looseness
+          </button>
+          <button class="fault-btn fault-btn-ood" data-fault="unknown_ood_fault">
+            <span class="fault-dot coral"></span>Unknown Severe OOD Fault
+          </button>
+        </div>
+
+        <!-- Sliders + Toggles Grid -->
+        <div class="params-grid">
+          <div class="slider-group">
+            <div class="slider-label">
+              <label for="slider-rpm">Shaft Speed (RPM)</label>
+              <span id="val-rpm" class="mono-val cyan">1800 RPM</span>
+            </div>
+            <input id="slider-rpm" type="range" min="900" max="3000" step="10" value="1800" />
+            <div class="slider-ticks"><span>900</span><span>1800</span><span>3000</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <label for="slider-severity">Fault Severity</label>
+              <span id="val-severity" class="mono-val amber">1.00&times;</span>
+            </div>
+            <input id="slider-severity" type="range" min="0.2" max="2.0" step="0.05" value="1.0" />
+            <div class="slider-ticks"><span>0.2&times;</span><span>1.0&times;</span><span>2.0&times;</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <label for="slider-snr">Broadband SNR (dB)</label>
+              <span id="val-snr" class="mono-val emerald">12.0 dB</span>
+            </div>
+            <input id="slider-snr" type="range" min="0" max="25" step="0.5" value="12.0" />
+            <div class="slider-ticks"><span>0 dB</span><span>12 dB</span><span>25 dB</span></div>
+          </div>
+
+          <div class="toggles-group">
+            <label class="toggle-row">
+              <input id="toggle-mains" type="checkbox" checked />
+              <span class="toggle-switch"></span>
+              <span class="toggle-text">
+                <strong>50 Hz Mains Hum Injection</strong>
+                <small>+100 Hz harmonic &amp; low-freq drift</small>
+              </span>
+            </label>
+
+            <label class="toggle-row">
+              <input id="toggle-filter" type="checkbox" checked />
+              <span class="toggle-switch"></span>
+              <span class="toggle-text">
+                <strong>50 Hz Notch + Band-Pass Filter</strong>
+                <small>64.78 dB SOS IIR notch + 10–5000 Hz BP</small>
+              </span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Workspace: 3 Live Canvases (Left) + Edge-AI Inference Panel (Right) -->
+      <div class="workspace-grid">
+        <!-- Left Column: Live Oscilloscope & Spectrum Canvases -->
+        <div class="charts-col">
+          <section class="card chart-card">
+            <div class="chart-header">
+              <div>
+                <h3>Time-Domain Vibration Waveform</h3>
+                <span class="chart-sub">First 150 ms &bull; Accelerometer Output (g)</span>
+              </div>
+              <div class="chart-badges">
+                <span id="badge-rms" class="mini-badge">RMS: -- g</span>
+                <span id="badge-peak" class="mini-badge">Peak: -- g</span>
+              </div>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="canvas-time" aria-label="Time-Domain Vibration Waveform"></canvas>
+            </div>
+          </section>
+
+          <section class="card chart-card">
+            <div class="chart-header">
+              <div>
+                <h3>FFT Magnitude Spectrum</h3>
+                <span class="chart-sub">0–500 Hz &bull; Hann-Windowed Single-Sided Amplitude (g)</span>
+              </div>
+              <div class="chart-legend">
+                <span class="leg-item"><i class="swatch cyan"></i>1X/2X/3X</span>
+                <span class="leg-item"><i class="swatch coral"></i>50 Hz Mains</span>
+                <span class="leg-item"><i class="swatch amber"></i>BPFO</span>
+              </div>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="canvas-fft" aria-label="FFT Magnitude Spectrum"></canvas>
+            </div>
+          </section>
+
+          <section class="card chart-card">
+            <div class="chart-header">
+              <div>
+                <h3>Hilbert Analytic Envelope Spectrum</h3>
+                <span class="chart-sub">0–400 Hz &bull; Demodulated 1.5–4.5 kHz Bearing Resonance Band</span>
+              </div>
+              <div class="chart-legend">
+                <span class="leg-item"><i class="swatch amber"></i>BPFO &amp; 2&times;BPFO</span>
+                <span class="leg-item"><i class="swatch violet"></i>BPFI</span>
+              </div>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="canvas-env" aria-label="Hilbert Envelope Spectrum"></canvas>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Column: Live Edge-AI Inference & Kinematics -->
+        <aside class="inference-col">
+          <!-- Predicted Fault Card -->
+          <section class="card inference-card">
+            <div class="card-header-row">
+              <div class="section-title">
+                <span class="accent-bar emerald"></span>
+                <h3>Live Edge-AI Inference</h3>
+              </div>
+              <span class="micro-tag">Real Exported Weights</span>
+            </div>
+
+            <div class="prediction-hero" id="prediction-hero">
+              <div class="pred-label-row">
+                <span class="pred-caption">Predicted Fault Class</span>
+                <span id="pred-confidence" class="pred-conf mono-val">--%</span>
+              </div>
+              <div id="pred-class-badge" class="pred-badge">--</div>
+              <p id="pred-note" class="pred-note"></p>
+            </div>
+
+            <!-- 5 Class Probability Bars -->
+            <div class="prob-list" id="prob-list"></div>
+          </section>
+
+          <!-- Mahalanobis OOD Anomaly Card -->
+          <section class="card anomaly-card">
+            <div class="card-header-row">
+              <div class="section-title">
+                <span class="accent-bar coral"></span>
+                <h3>Mahalanobis OOD Anomaly Score</h3>
+              </div>
+              <span id="anomaly-status-pill" class="status-pill status-normal">NORMAL</span>
+            </div>
+
+            <div class="anomaly-readout">
+              <div>
+                <span class="anom-big mono-val" id="anomaly-score-val">0.00</span>
+                <span class="anom-unit">D<sub>M</sub> (std space)</span>
+              </div>
+              <div class="anom-thr">
+                Threshold (99% Healthy): <strong id="anomaly-thr-val" class="mono-val">4.15</strong>
+              </div>
+            </div>
+
+            <div class="meter-track">
+              <div id="anomaly-meter-fill" class="meter-fill"></div>
+              <div id="anomaly-thr-marker" class="meter-threshold" title="Anomaly Threshold"></div>
+            </div>
+            <div class="meter-scale">
+              <span>0</span>
+              <span id="meter-thr-label">4.15 (Thr)</span>
+              <span>30</span>
+              <span>120+</span>
+            </div>
+            <p class="anom-hint">
+              Calibrated on the Healthy operating regime. Extreme scores (&gt;70) flag unseen severe combined faults even if softmax is confident.
+            </p>
+          </section>
+
+          <!-- SKF 6205 Kinematics Card -->
+          <section class="card kinematics-card">
+            <div class="card-header-row">
+              <div class="section-title">
+                <span class="accent-bar amber"></span>
+                <h3>SKF 6205 Kinematic Frequencies</h3>
+              </div>
+              <span class="micro-tag">9 Balls &bull; 39.04 mm Pitch</span>
+            </div>
+            <div class="kin-grid">
+              <div class="kin-item">
+                <span class="kin-name">Shaft (1X / f<sub>r</sub>)</span>
+                <span id="kin-fr" class="kin-val mono-val cyan">-- Hz</span>
+              </div>
+              <div class="kin-item">
+                <span class="kin-name">BPFO (Outer Race)</span>
+                <span id="kin-bpfo" class="kin-val mono-val amber">-- Hz</span>
+              </div>
+              <div class="kin-item">
+                <span class="kin-name">BPFI (Inner Race)</span>
+                <span id="kin-bpfi" class="kin-val mono-val violet">-- Hz</span>
+              </div>
+              <div class="kin-item">
+                <span class="kin-name">BSF (Ball Spin)</span>
+                <span id="kin-bsf" class="kin-val mono-val">-- Hz</span>
+              </div>
+              <div class="kin-item">
+                <span class="kin-name">FTF (Cage)</span>
+                <span id="kin-ftf" class="kin-val mono-val">-- Hz</span>
+              </div>
+              <div class="kin-item">
+                <span class="kin-name">2&times; BPFO</span>
+                <span id="kin-2bpfo" class="kin-val mono-val amber">-- Hz</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Live 18-D Feature Vector Telemetry -->
+          <section class="card features-card">
+            <div class="card-header-row">
+              <div class="section-title">
+                <span class="accent-bar cyan"></span>
+                <h3>Live 18-D Feature Telemetry</h3>
+              </div>
+              <span class="micro-tag">Input to MLP</span>
+            </div>
+            <div id="feature-grid" class="feature-grid"></div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <!-- TAB 2: ENGINEERING PLOTS & BENCHMARKS -->
+    <section id="tab-benchmarks" class="tab-panel" role="tabpanel">
+      <div class="kpi-grid" id="kpi-grid">
+        <div class="card kpi-card">
+          <span class="kpi-label">Test Suite Verification</span>
+          <span class="kpi-value emerald">28 / 28</span>
+          <span class="kpi-sub">Pytest DSP, ML &amp; C99 Parity</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">50 Hz Notch Attenuation</span>
+          <span id="kpi-notch" class="kpi-value cyan">64.78 dB</span>
+          <span class="kpi-sub">Zero-Phase SOS Biquad (Q=30)</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Unseen Test Accuracy</span>
+          <span id="kpi-acc" class="kpi-value emerald">100.0%</span>
+          <span id="kpi-f1" class="kpi-sub">Macro F1: 1.0000 (100 samples)</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">OOD Anomaly AUROC</span>
+          <span id="kpi-auroc" class="kpi-value amber">1.0000</span>
+          <span id="kpi-anom-f1" class="kpi-sub">Binary F1: 0.9804 (50 OOD faults)</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Python &harr; C99 Parity</span>
+          <span id="kpi-parity" class="kpi-value cyan">1.74e-7</span>
+          <span class="kpi-sub">Max Prob Diff (100/100 Match)</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">MCU Memory Footprint</span>
+          <span id="kpi-mem" class="kpi-value violet">3,072 B / 248 B</span>
+          <span class="kpi-sub">Flash Weights / Peak Stack RAM</span>
+        </div>
+      </div>
+
+      <div class="gallery-grid" id="gallery-grid">
+        <figure class="card gallery-card">
+          <div class="gallery-img-wrap" data-img="assets/01_signals_and_fft.png" data-caption="01. Multi-Fault Time-Domain Waveforms &amp; FFT Spectra (1800 RPM)">
+            <img src="assets/01_signals_and_fft.png" alt="Time-domain vibration signals and FFT spectra across all 5 fault classes" loading="lazy" />
+          </div>
+          <figcaption>
+            <strong>01. Time-Domain Waveforms &amp; FFT Spectra</strong>
+            <p>Comparison of Healthy, Unbalance (1X), Misalignment (2X/3X), Bearing Outer Race (HF resonance bursts), and Mechanical Looseness (0.5X/1.5X/2.5X subharmonics) at 1800 RPM.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="card gallery-card">
+          <div class="gallery-img-wrap" data-img="assets/02_filter_bode_polezero.png" data-caption="02. SOS IIR Filter Bode Response &amp; Z-Plane Pole-Zero Map">
+            <img src="assets/02_filter_bode_polezero.png" alt="Filter Bode magnitude, phase response, and Z-plane pole-zero stability plot" loading="lazy" />
+          </div>
+          <figcaption>
+            <strong>02. Filter Bode Response &amp; Z-Plane Stability</strong>
+            <p>Magnitude/phase response and unit-circle pole-zero verification for the 50 Hz mains notch (64.78 dB attenuation) and 4th-order Butterworth band-pass cascade.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="card gallery-card">
+          <div class="gallery-img-wrap" data-img="assets/03_envelope_demodulation.png" data-caption="03. Hilbert Transform Envelope Demodulation (BPFO Extraction)">
+            <img src="assets/03_envelope_demodulation.png" alt="Hilbert transform envelope demodulation extracting SKF 6205 BPFO peaks" loading="lazy" />
+          </div>
+          <figcaption>
+            <strong>03. Hilbert Transform Envelope Demodulation</strong>
+            <p>Isolates the 1.5–4.5 kHz structural resonance band and extracts the analytic amplitude envelope, exposing clean SKF 6205 BPFO (107.4 Hz) and harmonics buried in raw noise.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="card gallery-card">
+          <div class="gallery-img-wrap" data-img="assets/04_stft_spectrogram.png" data-caption="04. Short-Time Fourier Transform (STFT) Time-Frequency Spectrogram">
+            <img src="assets/04_stft_spectrogram.png" alt="STFT time-frequency spectrogram comparing healthy and bearing outer race fault" loading="lazy" />
+          </div>
+          <figcaption>
+            <strong>04. STFT Time-Frequency Spectrogram</strong>
+            <p>Side-by-side STFT comparison contrasting stationary healthy shaft harmonics against periodic high-frequency impact bursts around 2.8 kHz during outer-race spalling.</p>
+          </figcaption>
+        </figure>
+
+        <figure class="card gallery-card gallery-card-wide">
+          <div class="gallery-img-wrap" data-img="assets/05_confusion_and_anomaly.png" data-caption="05. Unseen Test Confusion Matrix &amp; Mahalanobis OOD Anomaly Separation">
+            <img src="assets/05_confusion_and_anomaly.png" alt="5-class confusion matrix and Mahalanobis OOD anomaly score distribution" loading="lazy" />
+          </div>
+          <figcaption>
+            <strong>05. Confusion Matrix &amp; OOD Anomaly Separation</strong>
+            <p>100% unseen multi-RPM classification accuracy (20/20 per class) paired with 1.0000 AUROC separation between healthy normal scores (mean 2.66) and unseen severe OOD faults (mean 120.96).</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- TAB 3: C99 MCU HEADER VIEWER -->
+    <section id="tab-c99" class="tab-panel" role="tabpanel">
+      <div class="c99-layout">
+        <section class="card c99-viewer-card">
+          <div class="c99-toolbar">
+            <div class="section-title">
+              <span class="accent-bar cyan"></span>
+              <div>
+                <h3>c_export/edge_dsp_model.h</h3>
+                <span class="chart-sub">Self-contained C99 &bull; Zero dynamic allocation &bull; 3,072 B Flash &bull; 248 B Peak Stack RAM</span>
+              </div>
+            </div>
+            <div class="c99-actions">
+              <button id="btn-copy-c99" class="btn-primary">Copy C99 Header</button>
+              <button id="btn-download-c99" class="btn-ghost">Download .h</button>
+            </div>
+          </div>
+          <pre class="code-viewer"><code id="c99-code">Loading c_export/edge_dsp_model.h...</code></pre>
+        </section>
+
+        <aside class="card snippet-card">
+          <div class="section-title">
+            <span class="accent-bar emerald"></span>
+            <h3>STM32 / ESP32 Integration</h3>
+          </div>
+          <p class="snippet-desc">
+            Drop <code>edge_dsp_model.h</code> directly into any ARM Cortex-M4F (STM32CubeIDE) or ESP32-S3 (ESP-IDF / Arduino) firmware project. Requires only standard <code>&lt;math.h&gt;</code> (<code>expf</code>, <code>sqrtf</code>).
+          </p>
+          <pre class="code-viewer snippet-code"><code id="mcu-snippet">#include "edge_dsp_model.h"
+#include &lt;stdio.h&gt;
+
+void run_motor_diagnostics(const float features[EDGE_DSP_NUM_FEATURES]) {
+    float probs[EDGE_DSP_NUM_CLASSES];
+    float anomaly_score = 0.0f;
+
+    /* Zero-malloc static inference (~248 B stack) */
+    int pred = edge_dsp_predict(features, probs, &amp;anomaly_score);
+    bool is_ood = edge_dsp_is_anomaly(anomaly_score);
+
+    printf("Class: %s (%.1f%%) | Mahalanobis: %.2f [%s]\n",
+           EDGE_DSP_CLASS_NAMES[pred],
+           probs[pred] * 100.0f,
+           anomaly_score,
+           is_ood ? "OOD ANOMALY" : "NORMAL");
+}</code></pre>
+
+          <div class="mcu-specs">
+            <div class="spec-row"><span>Target Architecture</span><strong class="mono-val">Cortex-M4F / ESP32-S3 / RISC-V</strong></div>
+            <div class="spec-row"><span>Numerical Parity</span><strong class="mono-val cyan">1.74e-7 max diff vs Python</strong></div>
+            <div class="spec-row"><span>Heap Allocation</span><strong class="mono-val emerald">0 bytes (zero malloc)</strong></div>
+            <div class="spec-row"><span>Compiler Flags</span><strong class="mono-val">-std=c99 -O2 -lm</strong></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Edge-DSP Predictive Maintenance Studio &bull; Zero-Build Static Web App &bull; Running Real Trained Weights in Browser</span>
+    </footer>
+  </div>
+
+  <!-- Lightbox Modal for Engineering Plots -->
+  <div id="lightbox" class="lightbox" aria-hidden="true">
+    <div class="lightbox-backdrop"></div>
+    <div class="lightbox-content">
+      <button id="lightbox-close" class="lightbox-close" aria-label="Close image preview">&times;</button>
+      <img id="lightbox-img" src="" alt="" />
+      <p id="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
