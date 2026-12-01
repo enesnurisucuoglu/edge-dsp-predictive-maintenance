@@ -1,6 +1,11 @@
 {
+  "framework": null,
+  "buildCommand": "",
   "outputDirectory": "web",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }
