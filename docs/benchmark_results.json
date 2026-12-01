@@ -1,0 +1,114 @@
+{
+  "sampling_rate_hz": 12000.0,
+  "feature_count": 18,
+  "feature_names": [
+    "rms",
+    "peak",
+    "peak_to_peak",
+    "crest_factor",
+    "kurtosis",
+    "skewness",
+    "impulse_factor",
+    "spectral_centroid",
+    "spectral_entropy",
+    "spectral_bandwidth",
+    "energy_1x_ratio",
+    "energy_2x_ratio",
+    "energy_3x_ratio",
+    "subharmonic_energy_ratio",
+    "hf_resonance_energy_ratio",
+    "env_bpfo_peak_ratio",
+    "env_bpfo_energy_ratio",
+    "env_bpfi_peak_ratio"
+  ],
+  "class_names": [
+    "healthy",
+    "unbalance",
+    "misalignment",
+    "bearing_outer_race",
+    "mechanical_looseness"
+  ],
+  "notch_attenuation_db": 64.7839,
+  "test_accuracy": 1.0,
+  "macro_f1": 1.0,
+  "per_class_metrics": {
+    "healthy": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "unbalance": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "misalignment": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "bearing_outer_race": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "mechanical_looseness": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      20,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      20,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      20,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      20,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      20
+    ]
+  ],
+  "anomaly_detection": {
+    "auroc": 1.0,
+    "f1": 0.980392,
+    "threshold": 4.148559,
+    "normal_mean_score": 2.6634,
+    "anomaly_mean_score": 120.9604
+  },
+  "c99_export": {
+    "flash_bytes": 3072,
+    "ram_bytes": 248,
+    "compiled": true,
+    "all_classes_match": true,
+    "max_prob_diff": 1.7428548715336944e-07,
+    "max_anomaly_diff": 8.956485743283338e-06,
+    "num_samples_verified": 100
+  }
+}
